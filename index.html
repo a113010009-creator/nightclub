@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NOCTURNE | 複合式餐酒館 Bistro & Bar</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;800&family=Manrope:wght@300;400;600&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        dark: '#030303',
+                        light: '#EAEAEA',
+                        amber: '#D4AF37',
+                        charcoal: '#111111'
+                    },
+                    fontFamily: {
+                        serif: ['Cinzel', 'serif'],
+                        sans: ['Manrope', 'sans-serif']
+                    },
+                    transitionTimingFunction: {
+                        'expo': 'cubic-bezier(0.19, 1, 0.22, 1)',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Iconify -->
+    <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+    
+    <!-- Three.js & GSAP & Lenis -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/@studio-freight/lenis@1.0.34/dist/lenis.min.js"></script>
+
+    <style>
+        :root {
+            --radius-sm: 4px;
+            --radius-md: 12px;
+            --radius-lg: 24px;
+            --radius-xl: 32px;
+        }
+
+        body {
+            background-color: #030303;
+            color: #EAEAEA;
+            overflow-x: hidden;
+            cursor: none;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Global Noise Texture */
+        .noise-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            pointer-events: none;
+            z-index: 9999;
+            opacity: 0.04;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+
+        /* Custom Cursor */
+        .cursor-dot, .cursor-outline {
+            position: fixed;
+            top: 0; left: 0;
+            transform: translate(-50%, -50%);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 10000;
+            mix-blend-mode: difference;
+        }
+        .cursor-dot {
+            width: 8px; height: 8px;
+            background-color: #EAEAEA;
+        }
+        .cursor-outline {
+            width: 40px; height: 40px;
+            border: 1px solid rgba(234, 234, 234, 0.5);
+            transition: width 0.3s cubic-bezier(0.19, 1, 0.22, 1), height 0.3s cubic-bezier(0.19, 1, 0.22, 1);
+        }
+        .hover-active .cursor-outline {
+            width: 80px; height: 80px;
+            background-color: rgba(234, 234, 234, 1);
+            border-color: transparent;
+        }
+        .hover-active .cursor-dot { display: none; }
+
+        /* Vertical Grid Lines */
+        .grid-lines {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            z-index: 1;
+            padding: 0 5%;
+        }
+        .grid-line {
+            width: 1px; height: 100%;
+            background: linear-gradient(to bottom, rgba(255,255,255,0.02), rgba(255,255,255,0.08), rgba(255,255,255,0.02));
+        }
+
+        /* Glassmorphism */
+        .glass {
+            background: rgba(17, 17, 17, 0.4);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        /* Liquid Wipe SVG Filter */
+        svg.liquid-filter { display: none; }
+        .liquid-wipe {
+            filter: url(#liquidWipeFilter);
+        }
+
+        /* Typography & Layout specifics */
+        .text-outline {
+            color: transparent;
+            -webkit-text-stroke: 1px rgba(255,255,255,0.3);
+        }
+        
+        /* 4 Column Clip Hero */
+        .hero-col-wrapper {
+            position: absolute; inset: 0; display: flex; z-index: 2;
+        }
+        .hero-col {
+            flex: 1; height: 100%; position: relative; overflow: hidden;
+            transform-origin: top;
+        }
+        .hero-col-inner {
+            position: absolute; top: 0; width: 100vw; height: 100vh;
+            background-image: url('https://images.unsplash.com/photo-1514933651103-005eec06c04b?q=80&w=2070&auto=format&fit=crop');
+            background-size: cover; background-position: center;
+        }
+        .hero-col:nth-child(1) .hero-col-inner { left: 0; }
+        .hero-col:nth-child(2) .hero-col-inner { left: -25vw; }
+        .hero-col:nth-child(3) .hero-col-inner { left: -50vw; }
+        .hero-col:nth-child(4) .hero-col-inner { left: -75vw; }
+
+        /* WebGL Background */
+        #webgl-canvas {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            z-index: 0; pointer-events: none;
+            opacity: 0.6;
+        }
+
+        /* Utilities */
+        .radius-lg { border-radius: var(--radius-lg); }
+        .magnetic-wrap { display: inline-block; cursor: pointer; }
+        .blend-diff { mix-blend-mode: difference; }
+
+        /* Scrollbar hiding */
+        ::-webkit-scrollbar { width: 0px; background: transparent; }
+    </style>
+</head>
+<body class="antialiased selection:bg-amber selection:text-dark font-sans">
+
+    <!-- Custom Cursor -->
+    <div class="cursor-dot"></div>
+    <div class="cursor-outline"></div>
+
+    <!-- Global Noise Overlay -->
+    <div class="noise-overlay"></div>
+
+    <!-- WebGL Fluid Canvas -->
+    <canvas id="webgl-canvas"></canvas>
+
+    <!-- Reference Grid Lines -->
+    <div class="grid-lines">
+        <div class="grid-line"></div>
+        <div class="grid-line"></div>
+        <div class="grid-line"></div>
+        <div class="grid-line"></div>
+        <div class="grid-line"></div>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="fixed top-0 left-0 w-full z-50 p-6 mix-blend-difference flex justify-between items-center px-6 md:px-12 pointer-events-auto">
+        <div class="font-serif text-2xl font-bold tracking-widest text-light">NOCTURNE</div>
+        <div class="hidden md:flex gap-8 text-sm uppercase tracking-widest font-semibold">
+            <a href="#about" class="hover-trigger relative group">
+                Story
+                <span class="absolute -bottom-1 left-0 w-0 h-[1px] bg-amber transition-all duration-500 ease-expo group-hover:w-full"></span>
+            </a>
+            <a href="#menu" class="hover-trigger relative group">
+                Menu
+                <span class="absolute -bottom-1 left-0 w-0 h-[1px] bg-amber transition-all duration-500 ease-expo group-hover:w-full"></span>
+            </a>
+            <a href="#contact" class="hover-trigger relative group">
+                Reserve
+                <span class="absolute -bottom-1 left-0 w-0 h-[1px] bg-amber transition-all duration-500 ease-expo group-hover:w-full"></span>
+            </a>
+        </div>
+        <button class="hover-trigger md:hidden text-light">
+            <iconify-icon icon="lucide:menu" width="28"></iconify-icon>
+        </button>
+    </nav>
+
+    <main class="relative z-10 w-full">
+
+        <!-- HERO SECTION (4-Column Clip) -->
+        <section id="hero" class="relative w-full h-screen overflow-hidden flex items-center justify-center">
+            
+            <!-- 4 Column WebGL-like Dropdown Wrapper -->
+            <div class="hero-col-wrapper" id="hero-cols">
+                <div class="hero-col"><div class="hero-col-inner"></div></div>
+                <div class="hero-col"><div class="hero-col-inner"></div></div>
+                <div class="hero-col"><div class="hero-col-inner"></div></div>
+                <div class="hero-col"><div class="hero-col-inner"></div></div>
+            </div>
+
+            <div class="absolute inset-0 bg-dark/40 z-[3]"></div>
+
+            <div class="relative z-10 flex flex-col items-center text-center px-4 w-full mix-blend-lighten">
+                <p class="hero-elem font-sans text-amber text-xs md:text-sm tracking-[0.3em] uppercase mb-4 opacity-0">Modern Gastronomy & Mixology</p>
+                <h1 class="hero-elem font-serif text-[4rem] md:text-[8rem] lg:text-[11rem] leading-[0.85] font-bold tracking-tighter text-light mb-8 opacity-0">
+                    N<span class="text-outline">O</span>CTURNE
+                </h1>
+                
+                <div class="hero-elem opacity-0 mt-8 magnetic-wrap hover-trigger group">
+                    <a href="#contact" class="glass px-8 py-4 radius-lg flex items-center gap-4 border border-white/20 hover:bg-white/10 transition-colors duration-500">
+                        <span class="font-sans text-xs md:text-sm tracking-[0.2em] uppercase font-semibold">Reserve a Table</span>
+                        <iconify-icon icon="lucide:arrow-right" class="group-hover:translate-x-2 transition-transform duration-500"></iconify-icon>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Scroll Indicator -->
+            <div class="absolute bottom-10 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-2 hero-elem opacity-0">
+                <span class="text-[10px] uppercase tracking-widest text-white/50">Scroll</span>
+                <div class="w-[1px] h-12 bg-white/20 relative overflow-hidden">
+                    <div class="absolute top-0 left-0 w-full h-full bg-white transform -translate-y-full animate-[scroll_2s_ease-in-out_infinite]"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- CORE VALUES / ABOUT -->
+        <section id="about" class="relative w-full py-32 md:py-48 px-6 md:px-12 max-w-screen-2xl mx-auto">
+            <div class="flex items-center gap-4 mb-20 section-title opacity-0 transform translate-y-10">
+                <span class="font-sans text-amber text-sm tracking-widest">01 //</span>
+                <h2 class="font-serif text-3xl md:text-5xl text-light">Philosophy</h2>
+                <div class="h-[1px] flex-1 bg-white/10 ml-8"></div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-12 lg:gap-24 relative z-10">
+                <!-- Value 1 -->
+                <div class="value-card opacity-0 transform translate-y-10 flex flex-col gap-6">
+                    <div class="w-16 h-16 glass radius-lg flex items-center justify-center text-amber text-3xl mb-4">
+                        <iconify-icon icon="solar:chef-hat-broken"></iconify-icon>
+                    </div>
+                    <h3 class="font-serif text-2xl text-light">Culinary Alchemy</h3>
+                    <p class="font-sans text-sm text-white/60 leading-relaxed font-light">
+                        Where tradition meets innovation. Our master chefs deconstruct classic flavors, reimagining them through avant-garde techniques to create an unforgettable gastronomic narrative.
+                    </p>
+                </div>
+                <!-- Value 2 -->
+                <div class="value-card opacity-0 transform translate-y-10 flex flex-col gap-6 md:mt-16">
+                    <div class="w-16 h-16 glass radius-lg flex items-center justify-center text-amber text-3xl mb-4">
+                        <iconify-icon icon="solar:wineglass-triangle-broken"></iconify-icon>
+                    </div>
+                    <h3 class="font-serif text-2xl text-light">Liquid Artistry</h3>
+                    <p class="font-sans text-sm text-white/60 leading-relaxed font-light">
+                        Beyond mixology. Every signature cocktail is a theatrical performance, blending rare spirits, artisanal bitters, and cinematic presentation crafted to perfection.
+                    </p>
+                </div>
+                <!-- Value 3 -->
+                <div class="value-card opacity-0 transform translate-y-10 flex flex-col gap-6 md:mt-32">
+                    <div class="w-16 h-16 glass radius-lg flex items-center justify-center text-amber text-3xl mb-4">
+                        <iconify-icon icon="solar:moon-fog-broken"></iconify-icon>
+                    </div>
+                    <h3 class="font-serif text-2xl text-light">Immersive Atmosphere</h3>
+                    <p class="font-sans text-sm text-white/60 leading-relaxed font-light">
+                        A sensory sanctuary. Bathed in amber glow and curated acoustics, our space is designed to isolate you from the mundane and plunge you into a cinematic night out.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- LIQUID WIPE GALLERY & MENU -->
+        <section id="menu" class="relative w-full py-24 md:py-32 overflow-hidden bg-charcoal/30">
+            <!-- SVG Filter for Liquid Wipe -->
+            <svg class="liquid-filter">
+                <defs>
+                    <filter id="liquidWipeFilter">
+                        <feTurbulence type="fractalNoise" baseFrequency="0.015" numOctaves="3" result="noise" id="turb" />
+                        <feDisplacementMap in="SourceGraphic" in2="noise" scale="50" xChannelSelector="R" yChannelSelector="G" id="disp" />
+                    </filter>
+                </defs>
+            </svg>
+
+            <div class="px-6 md:px-12 max-w-screen-2xl mx-auto mb-20 flex items-center gap-4">
+                <span class="font-sans text-amber text-sm tracking-widest">02 //</span>
+                <h2 class="font-serif text-3xl md:text-5xl text-light">Curated Signatures</h2>
+                <div class="h-[1px] flex-1 bg-white/10 ml-8"></div>
+            </div>
+
+            <!-- Parallax Gallery Container -->
+            <div class="flex flex-col md:flex-row w-full gap-8 px-6 md:px-12 h-auto md:h-[80vh]">
+                
+                <!-- Gallery Item 1 -->
+                <div class="gallery-item relative w-full md:w-1/2 h-[50vh] md:h-full radius-lg overflow-hidden group hover-trigger cursor-none">
+                    <div class="absolute inset-0 bg-dark/20 group-hover:bg-transparent transition-colors duration-700 z-10"></div>
+                    <img src="https://images.unsplash.com/photo-1544148103-0773bf10d330?q=80&w=1080&auto=format&fit=crop" 
+                         alt="Gourmet Steak" 
+                         class="absolute inset-0 w-full h-full object-cover scale-110 gallery-img liquid-wipe" />
+                    <div class="absolute bottom-8 left-8 z-20 mix-blend-difference">
+                        <h4 class="font-serif text-3xl md:text-4xl text-white mb-2 transform translate-y-4 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-500 delay-100">Wagyu Mignon</h4>
+                        <p class="font-sans text-sm tracking-widest uppercase text-white/80 transform translate-y-4 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-500 delay-200">Smoked Truffle Jus</p>
+                    </div>
+                </div>
+
+                <!-- Gallery Item 2 -->
+                <div class="gallery-item relative w-full md:w-1/2 h-[50vh] md:h-full radius-lg overflow-hidden group hover-trigger cursor-none md:mt-24">
+                    <div class="absolute inset-0 bg-dark/20 group-hover:bg-transparent transition-colors duration-700 z-10"></div>
+                    <img src="https://images.unsplash.com/photo-1556679343-c7306c1976bc?q=80&w=1080&auto=format&fit=crop" 
+                         alt="Signature Cocktail" 
+                         class="absolute inset-0 w-full h-full object-cover scale-110 gallery-img liquid-wipe" />
+                    <div class="absolute bottom-8 left-8 z-20 mix-blend-difference">
+                        <h4 class="font-serif text-3xl md:text-4xl text-white mb-2 transform translate-y-4 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-500 delay-100">Amber Eclipse</h4>
+                        <p class="font-sans text-sm tracking-widest uppercase text-white/80 transform translate-y-4 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-500 delay-200">Aged Bourbon / Gold Leaf</p>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- PARTNERS / LOGOS -->
+        <section class="w-full py-20 border-y border-white/5 relative z-10 glass">
+            <div class="max-w-screen-2xl mx-auto px-6 overflow-hidden">
+                <p class="text-center font-sans text-xs tracking-[0.3em] uppercase text-white/40 mb-12">Proudly Featured In</p>
+                <div class="flex flex-wrap justify-center items-center gap-12 md:gap-24 opacity-60">
+                    <iconify-icon icon="simple-icons:michelin" width="64" class="hover:text-amber transition-colors duration-300"></iconify-icon>
+                    <iconify-icon icon="simple-icons:opentable" width="48" class="hover:text-amber transition-colors duration-300"></iconify-icon>
+                    <iconify-icon icon="simple-icons:resy" width="48" class="hover:text-amber transition-colors duration-300"></iconify-icon>
+                    <iconify-icon icon="simple-icons:ubereats" width="48" class="hover:text-amber transition-colors duration-300"></iconify-icon>
+                    <iconify-icon icon="simple-icons:diageo" width="64" class="hover:text-amber transition-colors duration-300"></iconify-icon>
+                </div>
+            </div>
+        </section>
+
+        <!-- FOOTER / CTA -->
+        <footer id="contact" class="relative w-full min-h-screen flex flex-col justify-center items-center text-center px-6 overflow-hidden">
+            <div class="absolute inset-0 pointer-events-none z-0">
+                <img src="https://images.unsplash.com/photo-1555396273-367ea4eb4db5?q=80&w=1920&auto=format&fit=crop" class="w-full h-full object-cover opacity-10" alt="Vibe">
+                <div class="absolute inset-0 bg-gradient-to-t from-dark via-dark/80 to-transparent"></div>
+            </div>
+
+            <div class="relative z-10 max-w-4xl mx-auto">
+                <span class="font-sans text-amber text-sm tracking-[0.3em] uppercase mb-8 block">03 // Experience</span>
+                <h2 class="font-serif text-[3rem] md:text-[6rem] lg:text-[8rem] leading-[0.9] font-bold text-light mb-12 mix-blend-lighten">
+                    OWN THE<br><span class="text-outline italic">NIGHT</span>
+                </h2>
+                
+                <div class="magnetic-wrap hover-trigger">
+                    <button class="relative overflow-hidden glass px-12 py-6 radius-lg group border border-amber/30 hover:border-amber transition-colors duration-500">
+                        <div class="absolute inset-0 bg-amber transform scale-y-0 origin-bottom group-hover:scale-y-100 transition-transform duration-500 ease-expo"></div>
+                        <span class="relative z-10 font-sans text-sm tracking-[0.2em] uppercase font-bold text-light group-hover:text-dark transition-colors duration-500">
+                            Book Your Table
+                        </span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="absolute bottom-8 w-full px-6 md:px-12 flex flex-col md:flex-row justify-between items-center text-white/30 text-xs font-sans tracking-widest z-10">
+                <p>&copy; 2026 NOCTURNE BISTRO & BAR.</p>
+                <div class="flex gap-6 mt-4 md:mt-0">
+                    <a href="#" class="hover:text-amber transition-colors">INSTAGRAM</a>
+                    <a href="#" class="hover:text-amber transition-colors">FACEBOOK</a>
+                    <a href="#" class="hover:text-amber transition-colors">MAPS</a>
+                </div>
+            </div>
+        </footer>
+
+    </main>
+
+    <script>
+        // --- 1. Lenis Smooth Scroll ---
+        const lenis = new Lenis({
+            duration: 1.5,
+            easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+            direction: 'vertical',
+            gestureDirection: 'vertical',
+            smooth: true,
+            mouseMultiplier: 1,
+            smoothTouch: false,
+            touchMultiplier: 2,
+            infinite: false,
+        });
+
+        function raf(time) {
+            lenis.raf(time);
+            requestAnimationFrame(raf);
+        }
+        requestAnimationFrame(raf);
+
+        // Integrate Lenis with GSAP ScrollTrigger
+        lenis.on('scroll', ScrollTrigger.update);
+        gsap.ticker.add((time)=>{
+          lenis.raf(time * 1000);
+        });
+        gsap.ticker.lagSmoothing(0);
+
+        // --- 2. Custom Cursor (GSAP QuickTo) ---
+        const cursorDot = document.querySelector('.cursor-dot');
+        const cursorOutline = document.querySelector('.cursor-outline');
+        
+        let mouseX = window.innerWidth / 2;
+        let mouseY = window.innerHeight / 2;
+
+        const xSetDot = gsap.quickSetter(cursorDot, "x", "px");
+        const ySetDot = gsap.quickSetter(cursorDot, "y", "px");
+        const xSetOutline = gsap.quickTo(cursorOutline, "x", {duration: 0.4, ease: "power3"});
+        const ySetOutline = gsap.quickTo(cursorOutline, "y", {duration: 0.4, ease: "power3"});
+
+        window.addEventListener("mousemove", (e) => {
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+            xSetDot(mouseX);
+            ySetDot(mouseY);
+            xSetOutline(mouseX);
+            ySetOutline(mouseY);
+        });
+
+        // Hover Effect
+        const hoverTriggers = document.querySelectorAll('.hover-trigger');
+        hoverTriggers.forEach(trigger => {
+            trigger.addEventListener('mouseenter', () => document.body.classList.add('hover-active'));
+            trigger.addEventListener('mouseleave', () => document.body.classList.remove('hover-active'));
+        });
+
+        // --- 3. Magnetic Button Effect ---
+        const magnetics = document.querySelectorAll('.magnetic-wrap');
+        magnetics.forEach(btn => {
+            btn.addEventListener('mousemove', (e) => {
+                const rect = btn.getBoundingClientRect();
+                const h = rect.width / 2;
+                const v = rect.height / 2;
+                const x = e.clientX - rect.left - h;
+                const y = e.clientY - rect.top - v;
+                
+                gsap.to(btn, {
+                    x: x * 0.4,
+                    y: y * 0.4,
+                    duration: 0.5,
+                    ease: "power3.out"
+                });
+            });
+            btn.addEventListener('mouseleave', () => {
+                gsap.to(btn, {
+                    x: 0,
+                    y: 0,
+                    duration: 0.7,
+                    ease: "elastic.out(1, 0.3)"
+                });
+            });
+        });
+
+        // --- 4. WebGL Fluid / Noise Background (Three.js) ---
+        const canvas = document.getElementById('webgl-canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+        // GLSL Shaders for ambient liquid
+        const vertexShader = `
+            varying vec2 vUv;
+            void main() {
+                vUv = uv;
+                gl_Position = vec4(position, 1.0);
+            }
+        `;
+
+        const fragmentShader = `
+            uniform float u_time;
+            uniform vec2 u_mouse;
+            uniform vec2 u_resolution;
+            varying vec2 vUv;
+
+            // Simplex noise function
+            vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+            vec2 mod289(vec2 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+            vec3 permute(vec3 x) { return mod289(((x*34.0)+1.0)*x); }
+            float snoise(vec2 v) {
+              const vec4 C = vec4(0.211324865405187, 0.366025403784439, -0.577350269189626, 0.024390243902439);
+              vec2 i  = floor(v + dot(v, C.yy) );
+              vec2 x0 = v -   i + dot(i, C.xx);
+              vec2 i1 = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+              vec4 x12 = x0.xyxy + C.xxzz;
+              x12.xy -= i1;
+              vec3 p = permute( permute( i.y + vec3(0.0, i1.y, 1.0 )) + i.x + vec3(0.0, i1.x, 1.0 ));
+              vec3 m = max(0.5 - vec3(dot(x0,x0), dot(x12.xy,x12.xy), dot(x12.zw,x12.zw)), 0.0);
+              m = m*m ; m = m*m ;
+              vec3 x = 2.0 * fract(p * C.www) - 1.0;
+              vec3 h = abs(x) - 0.5;
+              vec3 ox = floor(x + 0.5);
+              vec3 a0 = x - ox;
+              m *= 1.79284291400159 - 0.85373472095314 * ( a0*a0 + h*h );
+              vec3 g;
+              g.x  = a0.x  * x0.x  + h.x  * x0.y;
+              g.yz = a0.yz * x12.xz + h.yz * x12.yw;
+              return 130.0 * dot(m, g);
+            }
+
+            void main() {
+                vec2 st = gl_FragCoord.xy / u_resolution.xy;
+                st.x *= u_resolution.x / u_resolution.y;
+
+                // Mouse interaction disturbance
+                vec2 mouse = u_mouse / u_resolution;
+                float dist = distance(st, vec2(mouse.x * (u_resolution.x/u_resolution.y), 1.0 - mouse.y));
+                float effect = smoothstep(0.5, 0.0, dist) * 0.5;
+
+                // Fluid motion
+                vec2 pos = vec2(st * 1.5);
+                float n = snoise(pos + u_time * 0.1 + effect);
+                n += 0.5 * snoise(pos * 2.0 - u_time * 0.15);
+
+                // Colors: Deep Charcoal to Amber/Gold
+                vec3 colorDark = vec3(0.01, 0.01, 0.01);
+                vec3 colorAmber = vec3(0.83, 0.68, 0.21) * 0.4;
+                
+                vec3 finalColor = mix(colorDark, colorAmber, n * 0.6 + 0.2);
+
+                gl_FragColor = vec4(finalColor, 1.0);
+            }
+        `;
+
+        const uniforms = {
+            u_time: { value: 0.0 },
+            u_mouse: { value: new THREE.Vector2(window.innerWidth/2, window.innerHeight/2) },
+            u_resolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) }
+        };
+
+        const material = new THREE.ShaderMaterial({
+            vertexShader,
+            fragmentShader,
+            uniforms,
+            depthWrite: false,
+            depthTest: false
+        });
+
+        const plane = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+        scene.add(plane);
+
+        window.addEventListener('mousemove', (e) => {
+            uniforms.u_mouse.value.x = e.clientX;
+            uniforms.u_mouse.value.y = e.clientY;
+        });
+
+        window.addEventListener('resize', () => {
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            uniforms.u_resolution.value.set(window.innerWidth, window.innerHeight);
+        });
+
+        // --- 5. GSAP Animations ---
+
+        // Preload / Hero Animation
+        const tl = gsap.timeline({
+            onStart: () => {
+                // Render Three.js loop
+                function animateWebGL(time) {
+                    uniforms.u_time.value = time * 0.0005;
+                    renderer.render(scene, camera);
+                    requestAnimationFrame(animateWebGL);
+                }
+                requestAnimationFrame(animateWebGL);
+            }
+        });
+
+        // 4-Column Dropdown reveal
+        tl.fromTo('.hero-col', 
+            { clipPath: 'inset(0 0 100% 0)' },
+            { clipPath: 'inset(0 0 0% 0)', duration: 1.5, stagger: 0.15, ease: 'expo.inOut' }
+        )
+        // Scale inner image slightly for a WebGL-like parallax landing
+        .fromTo('.hero-col-inner',
+            { scale: 1.1 },
+            { scale: 1, duration: 2, ease: 'power3.out' },
+            "-=1.5"
+        )
+        // Reveal text elements
+        .to('.hero-elem', {
+            y: 0,
+            opacity: 1,
+            duration: 1,
+            stagger: 0.2,
+            ease: 'power3.out'
+        }, "-=1.0");
+
+        // Set initial states for hero elements
+        gsap.set('.hero-elem', { y: 30, opacity: 0 });
+
+        // ScrollTriggers
+        
+        // About Section Reveal
+        gsap.to('.section-title', {
+            scrollTrigger: {
+                trigger: '#about',
+                start: 'top 80%',
+            },
+            y: 0, opacity: 1, duration: 1, ease: 'power3.out'
+        });
+
+        gsap.to('.value-card', {
+            scrollTrigger: {
+                trigger: '#about',
+                start: 'top 70%',
+            },
+            y: 0, opacity: 1, duration: 1, stagger: 0.2, ease: 'power3.out'
+        });
+
+        // Gallery Liquid Wipe & Parallax
+        const galleryItems = document.querySelectorAll('.gallery-item');
+        galleryItems.forEach(item => {
+            const img = item.querySelector('.gallery-img');
+            
+            // Liquid Wipe Reveal (Simulated via scale + clipPath + SVG Filter transition)
+            gsap.fromTo(item, 
+                { clipPath: 'inset(100% 0 0 0)' },
+                {
+                    clipPath: 'inset(0% 0 0 0)',
+                    duration: 1.5,
+                    ease: 'expo.inOut',
+                    scrollTrigger: {
+                        trigger: item,
+                        start: 'top 85%',
+                    }
+                }
+            );
+
+            // Animate SVG Filter Displacement to simulate liquid settling
+            gsap.fromTo('#disp',
+                { attr: { scale: 50 } },
+                {
+                    attr: { scale: 0 },
+                    duration: 2,
+                    ease: 'power2.out',
+                    scrollTrigger: {
+                        trigger: item,
+                        start: 'top 85%',
+                    }
+                }
+            );
+
+            // Subtle Parallax on image scroll
+            gsap.to(img, {
+                yPercent: 20,
+                ease: "none",
+                scrollTrigger: {
+                    trigger: item,
+                    start: "top bottom",
+                    end: "bottom top",
+                    scrub: true
+                }
+            });
+        });
+
+        // Keyframe Animation for Scroll Line in CSS
+        const styleSheet = document.createElement("style");
+        styleSheet.innerText = `
+            @keyframes scroll {
+                0% { transform: translateY(-100%); }
+                50% { transform: translateY(0); }
+                100% { transform: translateY(100%); }
+            }
+        `;
+        document.head.appendChild(styleSheet);
+    </script>
+</body>
+</html>
